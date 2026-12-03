@@ -1,12 +1,67 @@
 import asyncio
 import json
-from typing import Optional, AsyncGenerator
+from typing import AsyncGenerator, Optional
+
 import anthropic
+
 from app.config import settings
+from app.services.bookkeeping import EXPENSE_CATEGORIES
 
 client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
 MODEL = "claude-sonnet-4-5"
+
+CATEGORY_CHOICES = " | ".join(EXPENSE_CATEGORIES)
+
+# Extraction schemas for the bookkeeping modes. Plain strings (not f-strings) so the
+# JSON braces stay literal; the category list is spliced in from bookkeeping.py so the
+# prompt and the validator can't drift apart.
+RECEIPT_SCHEMA = """{
+    "store_name": "string",
+    "date": "YYYY-MM-DD or null",
+    "currency": "ISO 4217 code, e.g. INR or USD",
+    "category": "exactly one of: """ + CATEGORY_CHOICES + """",
+    "items": [{"name": "string", "quantity": 1, "price": 0.0}],
+    "subtotal": 0.0,
+    "tax": 0.0,
+    "discount": 0.0,
+    "total": 0.0
+  }"""
+
+RECEIPT_RULES = """Receipt rules:
+- "price" is the amount charged for that line (quantity x unit price), exactly as printed.
+- Do not list tax, discount, tip, subtotal or total lines as items.
+- "tax" is the sum of every tax line (GST, CGST, SGST, IGST, VAT, service tax), or 0.
+- "discount" is the total discount as a positive number, or 0.
+- Copy amounts exactly as printed. Do not correct or recompute the total; the app checks the arithmetic itself.
+- "category" must be exactly one of: """ + CATEGORY_CHOICES + """.
+  food = restaurants, cafes, groceries, food delivery
+  travel = fuel, taxi/ride-hailing, train, bus, flights, hotels, parking, tolls
+  office supplies = stationery, printing, printer ink, small office equipment
+  utilities = electricity, water, gas, internet, mobile/phone bills
+  software = apps, subscriptions, SaaS, cloud and hosting
+  other = anything that fits none of the above"""
+
+INVOICE_SCHEMA = """{
+    "vendor_name": "string",
+    "vendor_tax_id": "GSTIN / VAT number or null",
+    "invoice_number": "string",
+    "invoice_date": "YYYY-MM-DD or null",
+    "due_date": "YYYY-MM-DD or null",
+    "currency": "ISO 4217 code, e.g. INR",
+    "line_items": [{"description": "string", "quantity": 1, "unit_price": 0.0, "amount": 0.0}],
+    "subtotal": 0.0,
+    "tax_breakdown": [{"type": "CGST|SGST|IGST|VAT|other", "rate_percent": 0.0, "amount": 0.0}],
+    "tax_total": 0.0,
+    "discount": 0.0,
+    "total": 0.0
+  }"""
+
+INVOICE_RULES = """Invoice rules:
+- "amount" is the line total before tax (quantity x unit price), exactly as printed.
+- Put every tax line (CGST, SGST, IGST, VAT, cess) in tax_breakdown; tax_total is their sum.
+- "due_date": the printed due date. If only payment terms are printed (e.g. "Net 30"), add those days to invoice_date. Otherwise null.
+- Copy amounts exactly as printed. Do not correct or recompute the total; the app checks the arithmetic itself."""
 
 
 async def analyze_image(
@@ -61,7 +116,6 @@ async def analyze_image(
 async def stream_summary(scan_result: dict, user_profile: dict) -> AsyncGenerator[str, None]:
     """Stream a human-readable summary of a scan result using Claude."""
     r = scan_result
-    product = r.get("product_name") or r.get("detected_type", "scanned item")
     alerts = []
     if r.get("allergen_warnings"):
         allergens = [w["allergen"] for w in r["allergen_warnings"]]
@@ -345,10 +399,43 @@ The JSON must follow the structure defined in the user prompt below.
 
 
 def _build_user_prompt(scan_mode: str) -> str:
-    return """Analyze this image and return a JSON object with the following structure:
+    if scan_mode == "receipt":
+        return _focused_prompt("receipt", "a receipt", "receipt_info", RECEIPT_SCHEMA, RECEIPT_RULES)
+    if scan_mode == "invoice":
+        return _focused_prompt("invoice", "an invoice", "invoice_info", INVOICE_SCHEMA, INVOICE_RULES)
+    return _GENERAL_PROMPT
+
+
+def _focused_prompt(kind: str, label: str, key: str, schema: str, rules: str) -> str:
+    """A short prompt for the bookkeeping modes: one schema instead of the full health one."""
+    template = """Analyze this image of {label} and return a JSON object with this structure:
 
 {
-  "detected_type": "medicine|food|document|chemical|plant|insect|currency|sign|clothing|electronics|receipt|skincare|pet_product|vehicle_part|exercise|handwriting|parking_sign|unknown",
+  "detected_type": "{kind}",
+  "confidence": 0.0,
+  "product_name": "the store or vendor name",
+  "{key}": {schema},
+  "personalized_recommendations": [],
+  "additional_notes": null
+}
+
+{rules}
+
+If the image is not {label}, set "detected_type" to "unknown", "{key}" to null, confidence below 0.5, and say why in "additional_notes"."""
+    # str.replace, not str.format: the schemas are full of JSON braces.
+    return (
+        template.replace("{kind}", kind)
+        .replace("{label}", label)
+        .replace("{key}", key)
+        .replace("{schema}", schema)
+        .replace("{rules}", rules)
+    )
+
+
+_GENERAL_PROMPT = """Analyze this image and return a JSON object with the following structure:
+
+{
+  "detected_type": "medicine|food|document|chemical|plant|insect|currency|sign|clothing|electronics|receipt|invoice|skincare|pet_product|vehicle_part|exercise|handwriting|parking_sign|unknown",
   "confidence": 0.0,
   "product_name": "string",
   "brand": "string or null",
@@ -426,6 +513,7 @@ def _build_user_prompt(scan_mode: str) -> str:
 
   "skincare_analysis": null,
   "receipt_info": null,
+  "invoice_info": null,
   "clothing_info": null,
   "vehicle_info": null,
   "exercise_form": null,
@@ -443,4 +531,12 @@ def _build_user_prompt(scan_mode: str) -> str:
 Only include sections relevant to the detected type. Set irrelevant sections to null.
 If family members were listed, populate family_safety as:
 [{"name": "string", "is_safe": true/false, "concern": "string or null"}]
+
+If detected_type is "receipt" (a shop, restaurant or service receipt), fill receipt_info as:
+""" + RECEIPT_SCHEMA + """
+""" + RECEIPT_RULES + """
+
+If detected_type is "invoice" (a vendor bill with an invoice number, to be paid later), fill invoice_info as:
+""" + INVOICE_SCHEMA + """
+""" + INVOICE_RULES + """
 """

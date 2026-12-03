@@ -1,7 +1,10 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import Column, String, DateTime, Text, Float, ForeignKey, Integer, Boolean
+
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
+
 from app.database import Base
+
 
 class Scan(Base):
     __tablename__ = "scans"
@@ -38,8 +41,13 @@ class Expense(Base):
     date = Column(String, nullable=True)
     total = Column(Float, nullable=True)
     currency = Column(String, default="INR")
-    category = Column(String, nullable=True)
+    category = Column(String, nullable=True)       # one of bookkeeping.EXPENSE_CATEGORIES
     items = Column(Text, default="[]")
+    tax = Column(Float, nullable=True)
+    discount = Column(Float, nullable=True)
+    needs_review = Column(Boolean, default=False, nullable=False)
+    review_reason = Column(Text, nullable=True)
+    duplicate_of = Column(String, ForeignKey("expenses.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 

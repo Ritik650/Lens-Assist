@@ -1,6 +1,7 @@
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
+
 from app.config import settings
 
 engine = create_engine(
@@ -19,5 +20,5 @@ def get_db():
         db.close()
 
 def create_tables():
-    from app.models import user, profile, scan  # noqa: F401
+    from app.models import payable, profile, scan, user  # noqa: F401
     Base.metadata.create_all(bind=engine)

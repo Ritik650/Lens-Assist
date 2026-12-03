@@ -1,7 +1,10 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import Column, String, Integer, Boolean, DateTime, Text, Float, ForeignKey
+
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text
+
 from app.database import Base
+
 
 class Profile(Base):
     __tablename__ = "profiles"

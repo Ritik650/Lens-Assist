@@ -446,21 +446,76 @@ export default function ResultScreen() {
             </Card>
           )}
 
+          {/* Bookkeeping review flags: totals that don't add up, possible duplicates */}
+          {scan.bookkeeping?.needs_review && (
+            <View style={[styles.expiryAlert, { backgroundColor: C.warningBg, borderColor: C.warningBorder }]}>
+              <Ionicons name="alert-circle" size={16} color={C.warning} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.expiryText, { color: C.warning }]}>Needs review</Text>
+                {reviewReasons(scan.bookkeeping).map((reason, i) => (
+                  <Text key={i} style={[styles.reviewReason, { color: C.warning }]}>{reason}</Text>
+                ))}
+              </View>
+            </View>
+          )}
+
           {/* Receipt */}
           {r.receipt_info && (
             <Card title="Receipt" icon="receipt-outline" iconColor="#7C3AED" C={C}>
               <InfoRow label="Store" value={r.receipt_info.store_name} C={C} />
               <InfoRow label="Date" value={r.receipt_info.date} C={C} />
+              <InfoRow label="Category" value={scan.bookkeeping?.category ?? r.receipt_info.category} C={C} />
               {r.receipt_info.items?.map((item: any, i: number) => (
                 <View key={i} style={styles.receiptRow}>
-                  <Text style={[styles.receiptItem, { color: C.text }]}>{item.name}</Text>
-                  <Text style={[styles.receiptPrice, { color: C.accent }]}>₹{item.price}</Text>
+                  <Text style={[styles.receiptItem, { color: C.text }]}>
+                    {item.quantity > 1 ? `${item.quantity} × ` : ''}{item.name}
+                  </Text>
+                  <Text style={[styles.receiptPrice, { color: C.accent }]}>
+                    {formatMoney(item.price, r.receipt_info.currency)}
+                  </Text>
                 </View>
               ))}
+              <InfoRow label="Tax" value={r.receipt_info.tax ? formatMoney(r.receipt_info.tax, r.receipt_info.currency) : null} C={C} />
+              <InfoRow label="Discount" value={r.receipt_info.discount ? formatMoney(r.receipt_info.discount, r.receipt_info.currency) : null} C={C} />
               <View style={[styles.receiptTotal, { borderTopColor: C.border }]}>
                 <Text style={[styles.receiptTotalLabel, { color: C.text }]}>Total</Text>
                 <Text style={[styles.receiptTotalValue, { color: C.accent }]}>
-                  {r.receipt_info.currency} {r.receipt_info.total}
+                  {formatMoney(r.receipt_info.total, r.receipt_info.currency)}
+                </Text>
+              </View>
+            </Card>
+          )}
+
+          {/* Vendor invoice (saved as a payable) */}
+          {r.invoice_info && (
+            <Card title="Invoice" icon="document-text-outline" iconColor="#0F766E" C={C}>
+              <InfoRow label="Vendor" value={r.invoice_info.vendor_name} C={C} />
+              <InfoRow label="GSTIN / Tax ID" value={r.invoice_info.vendor_tax_id} C={C} />
+              <InfoRow label="Invoice #" value={r.invoice_info.invoice_number} C={C} />
+              <InfoRow label="Invoice date" value={r.invoice_info.invoice_date} C={C} />
+              <InfoRow label="Due date" value={r.invoice_info.due_date} C={C} />
+              {r.invoice_info.line_items?.map((li: any, i: number) => (
+                <View key={i} style={styles.receiptRow}>
+                  <Text style={[styles.receiptItem, { color: C.text }]}>
+                    {li.quantity > 1 ? `${li.quantity} × ` : ''}{li.description}
+                  </Text>
+                  <Text style={[styles.receiptPrice, { color: C.accent }]}>
+                    {formatMoney(li.amount, r.invoice_info.currency)}
+                  </Text>
+                </View>
+              ))}
+              {r.invoice_info.tax_breakdown?.map((t: any, i: number) => (
+                <InfoRow
+                  key={`tax-${i}`}
+                  label={t.rate_percent ? `${t.type} ${t.rate_percent}%` : t.type}
+                  value={formatMoney(t.amount, r.invoice_info.currency)}
+                  C={C}
+                />
+              ))}
+              <View style={[styles.receiptTotal, { borderTopColor: C.border }]}>
+                <Text style={[styles.receiptTotalLabel, { color: C.text }]}>Amount due</Text>
+                <Text style={[styles.receiptTotalValue, { color: C.accent }]}>
+                  {formatMoney(r.invoice_info.total, r.invoice_info.currency)}
                 </Text>
               </View>
             </Card>
@@ -584,6 +639,24 @@ function Card({ title, icon, iconColor, children, C }: {
       {children}
     </View>
   );
+}
+
+function formatMoney(amount: any, currency?: string): string {
+  if (amount === null || amount === undefined || amount === '') return '';
+  const prefix = !currency || currency === 'INR' ? '₹' : `${currency} `;
+  return `${prefix}${amount}`;
+}
+
+// The API joins reasons with "; " and names the original record's id for duplicates.
+function reviewReasons(bookkeeping: any): string[] {
+  return String(bookkeeping?.review_reason || '')
+    .split('; ')
+    .filter(Boolean)
+    .map((reason) =>
+      reason.startsWith('possible duplicate')
+        ? 'Possible duplicate: one with the same details is already saved'
+        : reason.charAt(0).toUpperCase() + reason.slice(1),
+    );
 }
 
 function InfoRow({ label, value, C }: { label: string; value: any; C: any }) {
@@ -715,6 +788,7 @@ const styles = StyleSheet.create({
     borderRadius: 12, padding: 14, marginBottom: 14, borderWidth: 1,
   },
   expiryText: { fontWeight: '700', fontSize: 14 },
+  reviewReason: { fontSize: 13, marginTop: 2 },
 
   card: {
     borderRadius: 16, padding: 16, marginBottom: 14, borderWidth: 1,
@@ -750,7 +824,7 @@ const styles = StyleSheet.create({
   firstAidText: { fontSize: 13 },
 
   receiptRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
-  receiptItem: { fontSize: 14 },
+  receiptItem: { fontSize: 14, flex: 1, marginRight: 8 },
   receiptPrice: { fontSize: 14 },
   receiptTotal: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, marginTop: 8, paddingTop: 10 },
   receiptTotalLabel: { fontWeight: '700' },

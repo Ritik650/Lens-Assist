@@ -1,0 +1,27 @@
+{
+  "detected_type": "invoice",
+  "confidence": 0.91,
+  "product_name": "Sharma Office Solutions",
+  "invoice_info": {
+    "vendor_name": "Sharma Office Solutions",
+    "vendor_tax_id": "29ABCDE1234F1Z5",
+    "invoice_number": "SOS/2026/0147",
+    "invoice_date": "2026-03-02",
+    "due_date": "2026-04-01",
+    "currency": "INR",
+    "line_items": [
+      {"description": "A4 paper, 500 sheets", "quantity": 10, "unit_price": 320.0, "amount": 3200.0},
+      {"description": "Laser toner cartridge", "quantity": 2, "unit_price": 2450.0, "amount": 4900.0}
+    ],
+    "subtotal": 8100.0,
+    "tax_breakdown": [
+      {"type": "CGST", "rate_percent": 9.0, "amount": 729.0},
+      {"type": "SGST", "rate_percent": 9.0, "amount": 729.0}
+    ],
+    "tax_total": 1458.0,
+    "discount": 0,
+    "total": 9558.0
+  },
+  "personalized_recommendations": [],
+  "additional_notes": null
+}

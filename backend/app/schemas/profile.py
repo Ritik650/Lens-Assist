@@ -1,5 +1,7 @@
+from typing import Any, Dict, List, Optional
+
 from pydantic import BaseModel
-from typing import Optional, List, Dict, Any
+
 
 class ProfileUpdate(BaseModel):
     name: Optional[str] = None

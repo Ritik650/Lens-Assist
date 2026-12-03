@@ -1,15 +1,18 @@
+import asyncio
 import json
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+
 from app.database import get_db
-from app.models.scan import Scan, ScanMessage, Expense, PlantCollection, FitnessLog, SkinTracking
-from app.models.profile import PetProfile, VehicleProfile
-from app.schemas.scan import ScanRequest, ScanResponse, FollowUpRequest, FollowUpResponse, CompareRequest
-from app.services import ai_engine
-from app.services.profile_service import get_or_create_profile, serialize_profile
 from app.dependencies import get_current_user_id
-from datetime import datetime
+from app.models.profile import PetProfile, VehicleProfile
+from app.models.scan import FitnessLog, PlantCollection, Scan, ScanMessage
+from app.schemas.scan import CompareRequest, FollowUpRequest, ScanRequest
+from app.services import ai_engine, bookkeeping
+from app.services.profile_service import get_or_create_profile, serialize_profile
 
 router = APIRouter(prefix="/scan", tags=["scan"])
 
@@ -102,8 +105,8 @@ async def scan_image(
     db.commit()
     db.refresh(scan)
 
-    # Auto-save specialized records
-    _auto_save_records(db, scan, result, user_id)
+    # Auto-save specialized records (expenses, payables, plants, workouts)
+    record = _auto_save_records(db, scan, result, user_id)
 
     return {
         "id": scan.id,
@@ -112,6 +115,7 @@ async def scan_image(
         "confidence": scan.confidence,
         "product_name": scan.product_name,
         "result": result,
+        "bookkeeping": record,
         "created_at": scan.created_at,
     }
 
@@ -133,8 +137,7 @@ async def stream_summary(
     async def event_stream():
         try:
             async for chunk in ai_engine.stream_summary(scan_result, profile):
-                # SSE format: data: <chunk>\n\n
-                escaped = chunk.replace("\n", "\\n")
+                # SSE format: data: <json>\n\n
                 yield f"data: {json.dumps({'text': chunk})}\n\n"
         except Exception as e:
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
@@ -172,7 +175,6 @@ async def analyze_family(
 
     scan_result = json.loads(scan.result_json) if scan.result_json else {}
 
-    import asyncio
     tasks = [ai_engine.analyze_family_member(scan_result, m) for m in family_members]
     results = await asyncio.gather(*tasks, return_exceptions=True)
 
@@ -192,25 +194,18 @@ async def analyze_family(
     return {"family_results": family_results}
 
 
-def _auto_save_records(db: Session, scan: Scan, result: dict, user_id: str):
+def _auto_save_records(db: Session, scan: Scan, result: dict, user_id: str) -> Optional[dict]:
+    """Store the structured part of a scan. Returns the bookkeeping record (expense or
+    payable, with its review flags) when one was created, otherwise None."""
     detected = result.get("detected_type", "")
 
-    if detected == "receipt" and result.get("receipt_info"):
-        ri = result["receipt_info"]
-        expense = Expense(
-            user_id=user_id,
-            scan_id=scan.id,
-            store_name=ri.get("store_name"),
-            date=ri.get("date"),
-            total=ri.get("total"),
-            currency=ri.get("currency", "INR"),
-            category="food",
-            items=json.dumps(ri.get("items", [])),
-        )
-        db.add(expense)
-        db.commit()
+    if detected == "receipt" and isinstance(result.get("receipt_info"), dict):
+        return bookkeeping.save_receipt(db, user_id, scan.id, result["receipt_info"])
 
-    elif detected == "plant" and result.get("plant_info"):
+    if detected == "invoice" and isinstance(result.get("invoice_info"), dict):
+        return bookkeeping.save_invoice(db, user_id, scan.id, result["invoice_info"])
+
+    if detected == "plant" and result.get("plant_info"):
         pi = result["plant_info"]
         plant = PlantCollection(
             user_id=user_id,
@@ -233,6 +228,8 @@ def _auto_save_records(db: Session, scan: Scan, result: dict, user_id: str):
         )
         db.add(log)
         db.commit()
+
+    return None
 
 
 @router.get("/history")
@@ -280,6 +277,7 @@ def get_scan(
         "confidence": scan.confidence,
         "product_name": scan.product_name,
         "result": json.loads(scan.result_json) if scan.result_json else {},
+        "bookkeeping": bookkeeping.record_for_scan(db, scan.id),
         "created_at": scan.created_at,
     }
 
