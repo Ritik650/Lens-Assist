@@ -1,0 +1,22 @@
+{
+  "detected_type": "receipt",
+  "confidence": 0.94,
+  "product_name": "Koramangala Coffee House",
+  "receipt_info": {
+    "store_name": "Koramangala Coffee House",
+    "date": "2026-03-14",
+    "currency": "INR",
+    "category": "food",
+    "items": [
+      {"name": "Cappuccino", "quantity": 2, "price": 440.0},
+      {"name": "Almond Croissant", "quantity": 1, "price": 260.0},
+      {"name": "Cold Brew", "quantity": 1, "price": 290.0}
+    ],
+    "subtotal": 990.0,
+    "tax": 49.5,
+    "discount": 0,
+    "total": 1039.5
+  },
+  "personalized_recommendations": [],
+  "additional_notes": null
+}
