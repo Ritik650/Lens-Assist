@@ -30,6 +30,7 @@ const MODES: ScanMode[] = [
   { icon: 'leaf',           label: 'Plant',       mode: 'plant',         color: '#16A34A' },
   { icon: 'flask',          label: 'Chemical',    mode: 'chemical',      color: '#DC2626' },
   { icon: 'receipt',        label: 'Receipt',     mode: 'receipt',       color: '#7C3AED' },
+  { icon: 'document-text',  label: 'Invoice',     mode: 'invoice',       color: '#0F766E' },
   { icon: 'car-sport',      label: 'Parking',     mode: 'parking_sign',  color: '#16A34A' },
   { icon: 'shirt',          label: 'Clothing',    mode: 'clothing',      color: '#0EA5E9' },
   { icon: 'newspaper',      label: 'Document',    mode: 'document',      color: '#1D4ED8' },

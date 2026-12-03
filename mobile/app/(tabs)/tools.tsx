@@ -33,6 +33,7 @@ const ALL_TOOLS: Tool[] = [
   { icon: 'time',             label: 'Expiry Detector',       desc: 'Parse expiry dates & warn if expired',        mode: 'expiry',        category: 'Safety',    color: '#D97706' },
   { icon: 'sparkles',         label: 'Cosmetics Analyzer',    desc: 'Harmful ingredients & skin suitability',      mode: 'skincare',      category: 'Safety',    color: '#DB2777' },
   { icon: 'receipt',          label: 'Receipt Scanner',       desc: 'Extract itemized expenses & categorize',      mode: 'receipt',       category: 'Daily',     color: '#7C3AED' },
+  { icon: 'document-text',    label: 'Invoice Capture',       desc: 'Vendor bills with GST, saved as payables',    mode: 'invoice',       category: 'Daily',     color: '#0F766E' },
   { icon: 'newspaper',        label: 'Document Analyzer',     desc: 'Highlight risky clauses in contracts',        mode: 'document',      category: 'Daily',     color: '#1D4ED8' },
   { icon: 'pencil',           label: 'Handwriting to Text',   desc: 'Convert notes & whiteboard to digital text',  mode: 'handwriting',   category: 'Daily',     color: '#0369A1' },
   { icon: 'car-sport',        label: 'Parking Sign Decoder',  desc: 'Instant "Can I park here?" answer',           mode: 'parking_sign',  category: 'Daily',     color: '#16A34A' },

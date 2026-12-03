@@ -26,6 +26,7 @@ function typeIcon(type: string): { name: IoniconName; color: string } {
     expiry:       { name: 'time',          color: '#D97706' },
     skincare:     { name: 'sparkles',      color: '#DB2777' },
     receipt:      { name: 'receipt',       color: '#7C3AED' },
+    invoice:      { name: 'document-text', color: '#0F766E' },
     document:     { name: 'newspaper',     color: '#1D4ED8' },
     handwriting:  { name: 'pencil',        color: '#0369A1' },
     parking_sign: { name: 'car-sport',     color: '#16A34A' },

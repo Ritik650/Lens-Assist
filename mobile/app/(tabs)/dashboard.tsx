@@ -30,6 +30,7 @@ const TYPE_ICON: Record<string, { icon: string; color: string }> = {
   insect:       { icon: 'bug',           color: '#92400E' },
   currency:     { icon: 'cash',          color: '#D97706' },
   receipt:      { icon: 'receipt',       color: '#7C3AED' },
+  invoice:      { icon: 'document-text', color: '#0F766E' },
   clothing:     { icon: 'shirt',         color: '#0EA5E9' },
   skincare:     { icon: 'sparkles',      color: '#EC4899' },
   exercise:     { icon: 'fitness',       color: '#F97316' },
