@@ -1,8 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
 from app.database import create_tables
-from app.routers import auth, profile, scan, expenses
-from app.config import settings
+from app.routers import auth, expenses, payables, profile, scan
 
 app = FastAPI(
     title="LensAssist API",
@@ -28,6 +28,7 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(profile.router, prefix="/api")
 app.include_router(scan.router, prefix="/api")
 app.include_router(expenses.router, prefix="/api")
+app.include_router(payables.router, prefix="/api")
 
 
 @app.get("/")

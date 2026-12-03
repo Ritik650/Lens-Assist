@@ -1,7 +1,9 @@
 import json
+
 from sqlalchemy.orm import Session
-from app.models.profile import Profile, PetProfile, VehicleProfile
-from app.schemas.profile import ProfileUpdate, PetProfileCreate, VehicleProfileCreate
+
+from app.models.profile import PetProfile, Profile
+from app.schemas.profile import PetProfileCreate, ProfileUpdate
 
 
 def get_or_create_profile(db: Session, user_id: str, name: str = "User") -> Profile:

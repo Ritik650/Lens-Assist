@@ -1,6 +1,8 @@
-from pydantic import BaseModel
-from typing import Optional, Any, Dict
 from datetime import datetime
+from typing import Any, Dict, Optional
+
+from pydantic import BaseModel
+
 
 class ScanRequest(BaseModel):
     image: str           # base64 encoded

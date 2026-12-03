@@ -1,11 +1,18 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from app.database import get_db
-from app.models.profile import PetProfile
-from app.schemas.profile import ProfileUpdate, ProfileResponse, PetProfileCreate, PetProfileResponse, VehicleProfileCreate, VehicleProfileResponse
-from app.services.profile_service import get_or_create_profile, update_profile, serialize_profile, create_pet, get_pets, serialize_pet
 from app.dependencies import get_current_user_id
-import json
+from app.models.profile import PetProfile
+from app.schemas.profile import PetProfileCreate, ProfileUpdate
+from app.services.profile_service import (
+    create_pet,
+    get_or_create_profile,
+    get_pets,
+    serialize_pet,
+    serialize_profile,
+    update_profile,
+)
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 
